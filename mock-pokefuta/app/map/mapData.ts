@@ -17,15 +17,17 @@ export type MapEntry = {
 
 export type OwnershipStatus = "ready" | "guest" | "error";
 
-export async function loadMapData() {
+export async function loadMapData(focus: number | null) {
   const [supabase, catalog, user] = await Promise.all([
     createClient(), getPublicCatalog(), getCachedAuthUser(),
   ]);
   if (!supabase || !catalog.length) return null;
 
+  const addressIds = focus !== null && catalog.some(row => row.id === focus)
+    ? [...new Set([...mapPositionIds, focus])] : mapPositionIds;
   const [addresses, ownership] = await Promise.all([
-    mapPositionIds.length
-      ? supabase.from("pokefuta").select("id,address").eq("is_active", true).in("id", mapPositionIds)
+    addressIds.length
+      ? supabase.from("pokefuta").select("id,address").eq("is_active", true).in("id", addressIds)
       : Promise.resolve({data: [], error: null}),
     user
       ? supabase.from("ownership").select("pokefuta_id,count").eq("user_id", user.id)

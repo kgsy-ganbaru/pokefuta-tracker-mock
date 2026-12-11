@@ -1,9 +1,10 @@
 export type MapSnapshot = {
-  longitude: number;
-  latitude: number;
-  zoom: number;
+  region: number | null;
+  prefecture: number | null;
   selected: number | null;
+  mode: "summary" | "pins";
   onlyMissing: boolean;
+  nearby: boolean;
 };
 
 const PREFIX = "pokefuta-map-view:";
@@ -17,11 +18,10 @@ export function readMapSnapshot(key: string | null): MapSnapshot | null {
   if (typeof window === "undefined" || !validMapViewKey(key)) return null;
   try {
     const v = JSON.parse(window.sessionStorage.getItem(PREFIX + key) ?? "null");
-    if (!v || !Number.isFinite(v.longitude) || Math.abs(v.longitude) > 180 ||
-        !Number.isFinite(v.latitude) || Math.abs(v.latitude) > 85 ||
-        !Number.isFinite(v.zoom) || v.zoom < 0 || v.zoom > 18 ||
+    if (!v || (v.region !== null && (!Number.isSafeInteger(v.region) || v.region < 1 || v.region > 6)) ||
+        (v.prefecture !== null && (!Number.isSafeInteger(v.prefecture) || v.prefecture < 1 || v.prefecture > 47)) ||
         (v.selected !== null && (!Number.isSafeInteger(v.selected) || v.selected < 1)) ||
-        typeof v.onlyMissing !== "boolean") return null;
+        !(v.mode === "summary" || v.mode === "pins") || (typeof v.onlyMissing !== "boolean" || typeof v.nearby !== "boolean")) return null;
     return v as MapSnapshot;
   } catch { return null; }
 }
@@ -29,7 +29,7 @@ export function readMapSnapshot(key: string | null): MapSnapshot | null {
 export function writeMapSnapshot(key: string, snapshot: MapSnapshot): boolean {
   if (typeof window === "undefined" || !validMapViewKey(key)) return false;
   try {
-    // Keep only the most recent map visit; ownership is never stored here.
+    // Restore only the most recent map visit; no ownership information is stored.
     for (let i = window.sessionStorage.length - 1; i >= 0; i--) {
       const other = window.sessionStorage.key(i);
       if (other?.startsWith(PREFIX) && other !== PREFIX + key) window.sessionStorage.removeItem(other);

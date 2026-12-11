@@ -1,4 +1,3 @@
-import { getMapPosition } from "@/app/lib/pokefuta/mapPositions";
 import { validMapViewKey } from "@/app/lib/pokefuta/mapNavigation";
 import { Suspense } from "react";
 import { createClient, type SupabaseServerClient } from "@/app/lib/supabase/server";
@@ -86,7 +85,6 @@ export default async function PokefutaDetailPage({
       <DetailClient
         key={numericId}
         mapBack={validMapViewKey(mapBack) ? mapBack : null}
-        hasMapPosition={Boolean(getMapPosition(numericId, pokefuta.city_name, pokefuta.address))}
         listKey={typeof list === "string" ? list : null}
         pokefuta={{
           ...pokefuta,
