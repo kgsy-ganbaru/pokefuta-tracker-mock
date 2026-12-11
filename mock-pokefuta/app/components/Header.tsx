@@ -13,6 +13,13 @@ const HomeIcon = () => (
   </svg>
 );
 
+const MapIcon = () => (
+  <svg viewBox="0 0 24 24" className={iconClassName} fill="none" stroke="currentColor" strokeWidth={iconStrokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" />
+    <circle cx="12" cy="10" r="2.5" />
+  </svg>
+);
+
 const UsersIcon = () => (
   <svg viewBox="0 0 24 24" className={iconClassName} fill="none" stroke="currentColor" strokeWidth={iconStrokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <path d="M16 11a3 3 0 1 0-6 0" />
@@ -49,12 +56,13 @@ type HeaderUser = { nickname: string; is_admin?: boolean } | null;
 
 type MainNavigationProps = {
   isHome: boolean;
+  isMap: boolean;
   isUsers: boolean;
   isBoard: boolean;
   mobile?: boolean;
 };
 
-function MainNavigation({ isHome, isUsers, isBoard, mobile = false }: MainNavigationProps) {
+function MainNavigation({ isHome, isMap, isUsers, isBoard, mobile = false }: MainNavigationProps) {
   const itemClass = (active: boolean) =>
     `flex flex-1 flex-col items-center justify-center rounded-xl font-medium transition ${
       mobile ? "min-h-16 -translate-y-1 pb-2 pt-0.5 text-[11px]" : "w-[3em] shrink-0 py-1 text-[10px]"
@@ -64,6 +72,12 @@ function MainNavigation({ isHome, isUsers, isBoard, mobile = false }: MainNaviga
     <Link key="home" href="/" aria-current={isHome ? "page" : undefined} className={itemClass(isHome)}>
       <HomeIcon />
       <span className="mt-0.5 whitespace-nowrap">ホーム</span>
+    </Link>
+  );
+  const mapItem = (
+    <Link key="map" href="/map" prefetch={false} aria-current={isMap ? "page" : undefined} className={itemClass(isMap)}>
+      <MapIcon />
+      <span className="mt-0.5 whitespace-nowrap">マップ</span>
     </Link>
   );
   const usersItem = (
@@ -81,7 +95,7 @@ function MainNavigation({ isHome, isUsers, isBoard, mobile = false }: MainNaviga
 
   return (
     <nav aria-label="メインメニュー" className={mobile ? "mx-auto flex max-w-md items-stretch gap-2 px-3 pb-1 pt-3" : "hidden items-start gap-4 sm:flex"}>
-      {mobile ? [usersItem, homeItem, boardItem] : [homeItem, usersItem, boardItem]}
+      {[homeItem, mapItem, boardItem, usersItem]}
     </nav>
   );
 }
@@ -89,6 +103,7 @@ function MainNavigation({ isHome, isUsers, isBoard, mobile = false }: MainNaviga
 export default function Header({ user, unreadNotificationCount = 0 }: { user: HeaderUser; unreadNotificationCount?: number }) {
   const pathname = usePathname();
   const isHome = pathname === "/";
+  const isMap = pathname === "/map";
   const isUsers = pathname?.startsWith("/users");
   const isBoard = pathname?.startsWith("/board");
   const isAccount = pathname?.startsWith("/account");
@@ -103,7 +118,7 @@ export default function Header({ user, unreadNotificationCount = 0 }: { user: He
           </Link>
 
           <div className="flex items-start gap-3 sm:gap-4">
-            <MainNavigation isHome={isHome} isUsers={isUsers} isBoard={isBoard} />
+            <MainNavigation isHome={isHome} isMap={isMap} isUsers={isUsers} isBoard={isBoard} />
             {user?.is_admin && (
               <Link
                 href="/admin"
@@ -145,7 +160,7 @@ export default function Header({ user, unreadNotificationCount = 0 }: { user: He
       </header>
 
       <div className="fixed inset-x-0 bottom-0 z-50 border-t border-gray-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(74,105,75,0.12)] backdrop-blur-md sm:hidden">
-        <MainNavigation isHome={isHome} isUsers={isUsers} isBoard={isBoard} mobile />
+        <MainNavigation isHome={isHome} isMap={isMap} isUsers={isUsers} isBoard={isBoard} mobile />
       </div>
     </>
   );

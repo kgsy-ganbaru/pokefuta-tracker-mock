@@ -1,3 +1,5 @@
+import { getMapPosition } from "@/app/lib/pokefuta/mapPositions";
+import { validMapViewKey } from "@/app/lib/pokefuta/mapNavigation";
 import { Suspense } from "react";
 import { createClient, type SupabaseServerClient } from "@/app/lib/supabase/server";
 import { getCachedAuthUser } from "@/app/lib/supabase/auth";
@@ -43,9 +45,9 @@ export default async function PokefutaDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ list?: string | string[] }>;
+  searchParams: Promise<{ list?: string | string[]; mapBack?: string | string[] }>;
 }) {
-  const [{ id }, { list }] = await Promise.all([params, searchParams]);
+  const [{ id }, { list, mapBack }] = await Promise.all([params, searchParams]);
   const numericId = Number(id);
 
   if (!Number.isSafeInteger(numericId) || numericId < 1) {
@@ -83,6 +85,8 @@ export default async function PokefutaDetailPage({
     <main className="max-w-3xl mx-auto px-4 py-6 pb-16">
       <DetailClient
         key={numericId}
+        mapBack={validMapViewKey(mapBack) ? mapBack : null}
+        hasMapPosition={Boolean(getMapPosition(numericId, pokefuta.city_name, pokefuta.address))}
         listKey={typeof list === "string" ? list : null}
         pokefuta={{
           ...pokefuta,

@@ -52,7 +52,7 @@ async function fetchPublicDetail(id: number) {
   const { data, error } = await createCatalogClient()
     .from("pokefuta")
     .select(
-      "id, address, difficulty_code, image_url, pokefuta_pokemon (pokemon_name, display_order)"
+      "id, city_name, address, difficulty_code, image_url, pokefuta_pokemon (pokemon_name, display_order)"
     )
     .eq("id", id)
     .eq("is_active", true)
@@ -66,7 +66,7 @@ const cacheSettings = { revalidate: 300, tags: [POKEFUTA_CATALOG_TAG] };
 // Keep a preview using a separate Supabase project isolated as well.
 const catalogSource = getSupabaseConfig()?.supabaseUrl ?? "not-configured";
 const cachedCatalog = unstable_cache(fetchCatalog, ["pokefuta-catalog-list-v1", catalogSource], cacheSettings);
-const cachedDetail = unstable_cache(fetchPublicDetail, ["pokefuta-catalog-detail-v1", catalogSource], cacheSettings);
+const cachedDetail = unstable_cache(fetchPublicDetail, ["pokefuta-catalog-detail-v2", catalogSource], cacheSettings);
 
 export async function getPublicCatalog(bypassCache = false) {
   try {
