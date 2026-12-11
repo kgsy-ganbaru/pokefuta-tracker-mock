@@ -1,6 +1,7 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { POKEFUTA_CATALOG_TAG } from "../lib/pokefuta/publicCatalog";
 import { redirect } from "next/navigation";
 import { requireAdmin, writeAdminAuditLog } from "../lib/admin";
 
@@ -129,6 +130,7 @@ export async function savePokefutaAction(_state: AdminPokefutaState, formData: F
   if (!existingId && (!(image instanceof File) || image.size === 0)) return { error: "画像を選択してください" };
 
   let pokefutaId = existingId;
+  let masterChanged = false;
   try {
     if (existingId) {
       const { error } = await admin.from("pokefuta").update({ region_id: regionId, prefecture_id: prefectureId, city_name: cityName, address, updated_at: new Date().toISOString() }).eq("id", existingId);
@@ -140,6 +142,7 @@ export async function savePokefutaAction(_state: AdminPokefutaState, formData: F
       pokefutaId = Number(data.id);
     }
 
+    masterChanged = true;
     if (image instanceof File && image.size > 0) {
       const imageUrl = await uploadPokefutaImage(image, pokefutaId!, admin);
       const { error: imageUrlError } = await admin.from("pokefuta").update({ image_url: imageUrl, updated_at: new Date().toISOString() }).eq("id", pokefutaId!);
@@ -152,6 +155,9 @@ export async function savePokefutaAction(_state: AdminPokefutaState, formData: F
   } catch (error) {
     console.error("Admin pokefuta save failed", error);
     return { error: pokefutaSaveErrorMessage(error) };
+  } finally {
+    // Even a partial write must not leave a stale copy of the public master.
+    if (masterChanged) updateTag(POKEFUTA_CATALOG_TAG);
   }
 
   revalidatePath("/");
@@ -168,6 +174,7 @@ export async function togglePokefutaActiveAction(formData: FormData) {
   if (!Number.isInteger(pokefutaId)) redirect("/admin/pokefuta?error=対象が不正です");
   const { error } = await admin.from("pokefuta").update({ is_active: nextActive, updated_at: new Date().toISOString() }).eq("id", pokefutaId);
   if (error) redirect(`/admin/pokefuta?error=${encodeURIComponent("公開状態を変更できませんでした")}`);
+  updateTag(POKEFUTA_CATALOG_TAG);
   await writeAdminAuditLog(user.id, nextActive ? "pokefuta_published" : "pokefuta_hidden", "pokefuta", pokefutaId);
   revalidatePath("/");
   revalidatePath("/admin/pokefuta");

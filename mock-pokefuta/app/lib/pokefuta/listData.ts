@@ -1,4 +1,5 @@
-import { SupabaseClient } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { CatalogRow } from "./publicCatalog";
 
 export type RecentRow = {
   id: number;
@@ -25,17 +26,6 @@ export type PokefutaRow = {
 type PokemonRow = {
   pokemon_name: string;
   display_order: number | null;
-};
-
-type PokefutaRecord = {
-  id: number;
-  region_id: number;
-  prefecture_id: number | null;
-  prefecture_order: number | null;
-  city_name: string;
-  difficulty_code: string;
-  image_url: string | null;
-  pokefuta_pokemon: PokemonRow[] | null;
 };
 
 type RecentPokefuta = {
@@ -115,38 +105,31 @@ export async function fetchRecentRows(
 
 export async function fetchPokefutaRows(
   supabase: SupabaseClient,
-  userId: string | null
+  userId: string | null | Promise<string | null>,
+  catalog?: Promise<CatalogRow[]>
 ): Promise<PokefutaRow[]> {
-  const pokefutaQuery = supabase
-    .from("pokefuta")
-    .select(
-      "id, region_id, prefecture_id, prefecture_order, city_name, difficulty_code, image_url, pokefuta_pokemon (pokemon_name, display_order)"
-    )
-    .eq("is_active", true)
-    .order("region_id", { ascending: true })
-    .order("prefecture_id", { ascending: true })
-    .order("prefecture_order", { ascending: true });
+  const catalogQuery = catalog ?? (async () => {
+    const { data } = await supabase
+      .from("pokefuta")
+      .select("id, region_id, prefecture_id, prefecture_order, city_name, difficulty_code, image_url, pokefuta_pokemon (pokemon_name, display_order)")
+      .eq("is_active", true)
+      .order("region_id", { ascending: true })
+      .order("prefecture_id", { ascending: true })
+      .order("prefecture_order", { ascending: true });
+    return data ?? [];
+  })();
+  const ownershipQuery = Promise.resolve(userId).then(async (id) =>
+    id
+      ? supabase.from("ownership").select("pokefuta_id, count").eq("user_id", id)
+      : { data: [] as OwnershipCountRow[] }
+  );
 
-  const ownershipQuery = userId
-    ? supabase
-        .from("ownership")
-        .select("pokefuta_id, count")
-        .eq("user_id", userId)
-    : Promise.resolve({ data: [] as OwnershipCountRow[] });
-
-  const anyOwnershipQuery = supabase
-    .from("ownership")
-    .select("pokefuta_id, count");
-
-  const [
-    { data: pokefutaData },
-    { data: ownershipData },
-    { data: anyOwnershipData },
-  ] = await Promise.all([
-    pokefutaQuery,
-    ownershipQuery,
-    anyOwnershipQuery,
-  ]);
+  const [pokefutaData, { data: ownershipData }, { data: anyOwnershipData }] =
+    await Promise.all([
+      catalogQuery,
+      ownershipQuery,
+      supabase.from("ownership").select("pokefuta_id, count"),
+    ]);
 
   const ownershipMap = new Map<number, number>();
   (ownershipData ?? []).forEach((row: OwnershipCountRow) => {
@@ -172,7 +155,7 @@ export async function fetchPokefutaRows(
     );
   });
 
-  return (pokefutaData ?? []).map((row: PokefutaRecord) => ({
+  return pokefutaData.map((row) => ({
     id: row.id,
     region_id: row.region_id,
     prefecture_id: row.prefecture_id,
