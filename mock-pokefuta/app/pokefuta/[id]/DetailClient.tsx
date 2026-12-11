@@ -14,14 +14,8 @@ type Pokefuta = {
   pokemon_names: string[];
 };
 
-type Owner = {
-  nickname: string;
-  count: number;
-};
-
 type Props = {
   pokefuta: Pokefuta;
-  owners: Owner[];
   isLoggedIn: boolean;
   initialCount: number;
   listKey: string | null;
@@ -66,7 +60,6 @@ function ArtworkArrow({
 
 export default function DetailClient({
   pokefuta,
-  owners,
   isLoggedIn,
   initialCount,
   listKey,
@@ -101,6 +94,22 @@ export default function DetailClient({
     return () => window.removeEventListener("beforeunload", warnBeforeUnload);
   }, [isDirty]);
 
+  useEffect(() => {
+    if (previous === null && next === null) return;
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    if (connection?.saveData) return;
+
+    // Be deliberate about cost: only the two immediate neighbors, not
+    // every row on the list. Use the actual context-aware navigation URLs.
+    const timer = window.setTimeout(() => {
+      if (document.visibilityState !== "visible") return;
+      for (const id of [previous, next]) {
+        if (id !== null) router.prefetch(detailHref(id, listKey));
+      }
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [listKey, next, previous, router, state.savedCount]);
+
   const allowNavigation = () => !pending && (!isDirty || window.confirm(DISCARD_MESSAGE));
   const returnToList = () => {
     if (!allowNavigation()) return;
@@ -117,7 +126,7 @@ export default function DetailClient({
   };
 
   return (
-    <main className="max-w-3xl mx-auto px-4 py-6 pb-16">
+    <>
       <div className="mb-4">
         <button type="button" onClick={returnToList} disabled={pending} className="pft-back-button disabled:opacity-50">
           一覧に戻る
@@ -249,29 +258,6 @@ export default function DetailClient({
         </form>
       </section>
 
-      {/* 所持利用者一覧 */}
-      <section className="bg-white border rounded-xl p-5">
-        <h2 className="text-md font-semibold mb-2">所持利用者</h2>
-
-        {owners.length === 0 ? (
-          <p className="text-sm text-gray-500">このポケふたを所持している利用者はいません。</p>
-        ) : (
-          <div className="max-h-64 overflow-y-auto pr-2">
-            <ul className="divide-y">
-              {owners.map((o, index) => (
-                <li
-                  key={`${o.nickname}-${o.count}-${index}`}
-                  className="flex justify-between py-2 text-sm"
-                >
-                  <span>{o.nickname}</span>
-                  <span>{o.count} 枚</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </section>
-
-    </main>
+    </>
   );
 }

@@ -1,30 +1,41 @@
-import { createClient } from "@/app/lib/supabase/server";
-import { getCachedAuthProfile } from "@/app/lib/supabase/auth";
+import { Suspense } from "react";
+import { createClient, type SupabaseServerClient } from "@/app/lib/supabase/server";
+import { getCachedAuthUser } from "@/app/lib/supabase/auth";
+import { getPublicDetail } from "@/app/lib/pokefuta/publicCatalog";
 import DetailClient from "./DetailClient";
 
-export const dynamic = "force-dynamic";
-
-type PokemonRow = {
-  pokemon_name: string;
-  display_order: number | null;
-};
-
 type OwnerRow = {
-  users: {
-    nickname: string | null;
-  } | null;
+  users: { nickname: string | null } | null;
   count: number;
 };
 
-function formatPokemonNames(rows: PokemonRow[] | null) {
-  if (!rows?.length) return [] as string[];
-  return rows
-    .slice()
-    .sort(
-      (a, b) =>
-        (a.display_order ?? 0) - (b.display_order ?? 0)
-    )
-    .map((row) => row.pokemon_name);
+async function OwnerList({ supabase, id }: { supabase: SupabaseServerClient; id: number }) {
+  const { data } = await supabase
+    .from("ownership")
+    .select("count, users (nickname)")
+    .eq("pokefuta_id", id)
+    .order("count", { ascending: false });
+  const owners = (data ?? []) as unknown as OwnerRow[];
+
+  if (owners.length === 0) {
+    return <p className="text-sm text-gray-500">このポケふたを所持している利用者はいません。</p>;
+  }
+
+  return (
+    <div className="max-h-64 overflow-y-auto pr-2">
+      <ul className="divide-y">
+        {owners.map((owner, index) => (
+          <li
+            key={`${owner.users?.nickname ?? ""}-${owner.count}-${index}`}
+            className="flex justify-between py-2 text-sm"
+          >
+            <span>{owner.users?.nickname ?? ""}</span>
+            <span>{owner.count} 枚</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 export default async function PokefutaDetailPage({
@@ -37,71 +48,58 @@ export default async function PokefutaDetailPage({
   const [{ id }, { list }] = await Promise.all([params, searchParams]);
   const numericId = Number(id);
 
-  if (Number.isNaN(numericId)) {
+  if (!Number.isSafeInteger(numericId) || numericId < 1) {
     return <p className="p-4">正しいページを開けませんでした。</p>;
   }
 
-  const supabase = await createClient();
-  const user = await getCachedAuthProfile();
+  const supabasePromise = createClient();
+  const userPromise = getCachedAuthUser();
 
-  if (!supabase) {
-    return <p className="p-4">ポケふたの情報を取得できませんでした。</p>;
-  }
-
-  const pokefutaQuery = supabase
-    .from("pokefuta")
-    .select(
-      "id, address, difficulty_code, image_url, pokefuta_pokemon (pokemon_name, display_order)"
-    )
-    .eq("id", numericId)
-    .eq("is_active", true)
-    .maybeSingle();
-
-  const ownersQuery = supabase
-    .from("ownership")
-    .select("count, users (nickname)")
-    .eq("pokefuta_id", numericId)
-    .order("count", { ascending: false });
-
-  const myOwnershipQuery = user
-    ? supabase
+  // Public artwork can load while the authenticated ownership count is fetched.
+  const [pokefuta, supabase, { user, count }] = await Promise.all([
+    getPublicDetail(numericId),
+    supabasePromise,
+    Promise.all([supabasePromise, userPromise]).then(async ([supabase, user]) => {
+      if (!supabase || !user) return { user, count: 0 };
+      const { data } = await supabase
         .from("ownership")
         .select("count")
         .eq("pokefuta_id", numericId)
         .eq("user_id", user.id)
-        .maybeSingle()
-    : Promise.resolve({ data: null });
-
-  const [
-    { data: pokefuta },
-    { data: ownersData },
-    { data: myOwnership },
-  ] = await Promise.all([
-    pokefutaQuery,
-    ownersQuery,
-    myOwnershipQuery,
+        .maybeSingle();
+      return { user, count: data?.count ?? 0 };
+    }),
   ]);
+
+  if (!supabase) {
+    return <p className="p-4">ポケふたの情報を取得できませんでした。</p>;
+  }
 
   if (!pokefuta) {
     return <p className="p-4">該当するポケふたが見つかりませんでした。</p>;
   }
 
   return (
-    <DetailClient
-      key={numericId}
-      listKey={typeof list === "string" ? list : null}
-      pokefuta={{
-        ...pokefuta,
-        pokemon_names: formatPokemonNames(
-          pokefuta.pokefuta_pokemon
-        ),
-      }}
-      owners={(ownersData ?? []).map((row: OwnerRow) => ({
-        nickname: row.users?.nickname ?? "",
-        count: row.count,
-      }))}
-      isLoggedIn={!!user}
-      initialCount={myOwnership?.count ?? 0}
-    />
+    <main className="max-w-3xl mx-auto px-4 py-6 pb-16">
+      <DetailClient
+        key={numericId}
+        listKey={typeof list === "string" ? list : null}
+        pokefuta={{
+          ...pokefuta,
+          pokemon_names: (pokefuta.pokefuta_pokemon ?? [])
+            .slice()
+            .sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0))
+            .map((row) => row.pokemon_name),
+        }}
+        isLoggedIn={!!user}
+        initialCount={count}
+      />
+      <section className="bg-white border rounded-xl p-5">
+        <h2 className="text-md font-semibold mb-2">所持利用者</h2>
+        <Suspense fallback={<p role="status" className="text-sm text-gray-500">読み込み中…</p>}>
+          <OwnerList supabase={supabase} id={numericId} />
+        </Suspense>
+      </section>
+    </main>
   );
 }
