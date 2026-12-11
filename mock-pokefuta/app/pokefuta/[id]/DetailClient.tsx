@@ -29,6 +29,41 @@ type Props = {
 
 const DISCARD_MESSAGE = "保存していない所持枚数の変更があります。変更を破棄して移動しますか？";
 
+function ArtworkArrow({
+  direction,
+  disabled,
+  onClick,
+}: {
+  direction: "previous" | "next";
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  const isPrevious = direction === "previous";
+
+  return (
+    <button
+      type="button"
+      aria-label={isPrevious ? "前のポケふた" : "次のポケふた"}
+      disabled={disabled}
+      onClick={onClick}
+      className="flex size-11 cursor-pointer items-center justify-center rounded-full bg-[#e8efdb] text-[#374738] transition-colors enabled:hover:bg-[#dce8cc] enabled:active:bg-[#d1e1be] disabled:cursor-default disabled:opacity-35"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        className="size-6"
+        aria-hidden="true"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d={isPrevious ? "m15 4-8 8 8 8" : "m9 4 8 8-8 8"} />
+      </svg>
+    </button>
+  );
+}
+
 export default function DetailClient({
   pokefuta,
   owners,
@@ -40,16 +75,13 @@ export default function DetailClient({
   const [draftCount, setDraftCount] = useState<number | null>(null);
   const [listIds, setListIds] = useState<number[]>([]);
   const [guestWarning, setGuestWarning] = useState(false);
-  const touchStartRef = useRef<{
-    x: number;
-    y: number;
-  } | null>(null);
-  const hasSwipedRef = useRef(false);
+  const swipeStart = useRef<{ pointerId: number; x: number; y: number } | null>(null);
   const [state, formAction, pending] = useActionState(updateOwnershipAction, {});
   const savedCount = state.savedCount ?? initialCount;
   const count = draftCount ?? savedCount;
   const isDirty = count !== savedCount;
   const { previous, next } = getAdjacentIds(listIds, pokefuta.id);
+  const hasListContext = listIds.includes(pokefuta.id);
 
   useEffect(() => {
     const snapshot = readListSnapshot(listKey);
@@ -72,49 +104,20 @@ export default function DetailClient({
   const allowNavigation = () => !pending && (!isDirty || window.confirm(DISCARD_MESSAGE));
   const returnToList = () => {
     if (!allowNavigation()) return;
-    if (listIds.includes(pokefuta.id)) {
+    if (hasListContext) {
       router.back();
     } else {
       router.push("/");
     }
   };
-  const moveTo = (id: number) => {
-    if (!allowNavigation()) return;
+  const moveTo = (id: number | null) => {
+    if (id === null || !allowNavigation()) return;
     // The original list stays immediately behind the whole editing session.
     router.replace(detailHref(id, listKey));
   };
 
   return (
-    <main
-      className="max-w-3xl mx-auto px-4 py-6 pb-16"
-      onTouchStart={(event) => {
-        const touch = event.touches[0];
-        touchStartRef.current = {
-          x: touch.clientX,
-          y: touch.clientY,
-        };
-        hasSwipedRef.current = false;
-      }}
-      onTouchMove={(event) => {
-        if (!touchStartRef.current || hasSwipedRef.current) {
-          return;
-        }
-        const touch = event.touches[0];
-        const deltaX = touch.clientX - touchStartRef.current.x;
-        const deltaY = touch.clientY - touchStartRef.current.y;
-        if (
-          deltaX > 70 &&
-          Math.abs(deltaX) > Math.abs(deltaY) * 1.2
-        ) {
-          hasSwipedRef.current = true;
-          returnToList();
-        }
-      }}
-      onTouchEnd={() => {
-        touchStartRef.current = null;
-        hasSwipedRef.current = false;
-      }}
-    >
+    <main className="max-w-3xl mx-auto px-4 py-6 pb-16">
       <div className="mb-4">
         <button type="button" onClick={returnToList} disabled={pending} className="pft-back-button disabled:opacity-50">
           一覧に戻る
@@ -124,11 +127,49 @@ export default function DetailClient({
       {/* 基本情報 */}
       <section className="bg-white border rounded-xl p-5 mb-6">
         <div className="flex flex-col items-center gap-3 text-center">
-          <img
-            src={pokefuta.image_url ?? "/no-image.png"}
-            alt="ポケふた"
-            className="w-34 h-34 object-cover rounded-lg"
-          />
+          <div
+            className={hasListContext
+              ? "grid w-full max-w-xs grid-cols-[44px_minmax(0,1fr)_44px] items-center gap-2"
+              : "flex justify-center"}
+            role={hasListContext ? "group" : undefined}
+            aria-label={hasListContext ? "前後のポケふた" : undefined}
+          >
+            {hasListContext && (
+              <ArtworkArrow direction="previous" disabled={pending || previous === null}
+                onClick={() => moveTo(previous)} />
+            )}
+            <div
+              className={hasListContext ? "flex select-none justify-center [touch-action:pan-y_pinch-zoom]" : "flex justify-center"}
+              onPointerDown={(event) => {
+                if (!hasListContext || pending || !event.isPrimary || !["touch", "pen"].includes(event.pointerType)) return;
+                event.currentTarget.setPointerCapture(event.pointerId);
+                swipeStart.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+              }}
+              onPointerUp={(event) => {
+                const start = swipeStart.current;
+                if (!start || start.pointerId !== event.pointerId) return;
+                swipeStart.current = null;
+                const x = event.clientX - start.x;
+                const y = event.clientY - start.y;
+                if (Math.abs(x) < 48 || Math.abs(x) < Math.abs(y) * 1.3) return;
+                moveTo(x < 0 ? next : previous);
+              }}
+              onLostPointerCapture={(event) => {
+                if (swipeStart.current?.pointerId === event.pointerId) swipeStart.current = null;
+              }}
+            >
+              <img
+                src={pokefuta.image_url ?? "/no-image.png"}
+                alt="ポケふた"
+                draggable={false}
+                className="aspect-square w-34 max-w-full rounded-lg object-cover"
+              />
+            </div>
+            {hasListContext && (
+              <ArtworkArrow direction="next" disabled={pending || next === null}
+                onClick={() => moveTo(next)} />
+            )}
+          </div>
 
           <h1 className="text-base font-semibold">
             {pokefuta.pokemon_names.join(" / ")}
@@ -207,21 +248,6 @@ export default function DetailClient({
           )}
         </form>
       </section>
-
-      {listIds.includes(pokefuta.id) && (
-        <nav aria-label="前後のポケふた" className="mb-6 flex justify-between gap-3">
-          <button type="button" disabled={pending || previous === null}
-            onClick={() => previous !== null && moveTo(previous)}
-            className="pft-back-button disabled:cursor-default disabled:opacity-40">
-            ← 前のポケふた
-          </button>
-          <button type="button" disabled={pending || next === null}
-            onClick={() => next !== null && moveTo(next)}
-            className="pft-back-button disabled:cursor-default disabled:opacity-40">
-            次のポケふた →
-          </button>
-        </nav>
-      )}
 
       {/* 所持利用者一覧 */}
       <section className="bg-white border rounded-xl p-5">
