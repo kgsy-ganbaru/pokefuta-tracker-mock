@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { PokefutaRow, RecentRow } from "../lib/pokefuta/listData";
@@ -10,6 +10,7 @@ import {
   REGION_LABELS,
   REGION_ORDER,
 } from "../utils/pokefutaGrouping";
+import { detailHref, readHomeListSnapshot, saveListSnapshot, type ListSnapshot, type StatusFilterId } from "../utils/pokefutaListNavigation";
 
 const BoardChanceIcon = () => (
   <span
@@ -25,8 +26,6 @@ const BoardChanceIcon = () => (
     </svg>
   </span>
 );
-
-type StatusFilterId = "board-chance" | "other-owned" | "owned";
 
 const StatusFilterIcon = ({ id }: { id: StatusFilterId }) => {
   if (id === "board-chance") return <BoardChanceIcon />;
@@ -64,22 +63,34 @@ export default function HomeClient({
   const [activeRegionId, setActiveRegionId] = useState<
     number | null
   >(null);
-  const [selectedRegionId, setSelectedRegionId] = useState<number>(
-    REGION_ORDER[0]
-  );
-  const [activeFilterId, setActiveFilterId] = useState<
-    StatusFilterId | null
-  >(null);
+  const [listSelection, setListSelection] = useState({
+    selectedRegionId: REGION_ORDER[0],
+    activeFilterId: null as StatusFilterId | null,
+  });
+  const { selectedRegionId, activeFilterId } = listSelection;
+  const setSelectedRegionId = (id: number) =>
+    setListSelection((current) => ({ ...current, selectedRegionId: id }));
+  const setActiveFilterId = (id: StatusFilterId | null) =>
+    setListSelection((current) => ({ ...current, activeFilterId: id }));
   const [showFilterModal, setShowFilterModal] = useState(false);
   const [showBackToTop, setShowBackToTop] = useState(false);
   const sectionRefs = useRef<
     Record<string, HTMLDivElement | null>
   >({});
-  const saveScrollPosition = () => {
-    sessionStorage.setItem(
-      "pokefuta-scroll-y",
-      String(window.scrollY)
-    );
+  const recentStripRef = useRef<HTMLDivElement>(null);
+  const regionStripRef = useRef<HTMLDivElement>(null);
+  const restoreScrollRef = useRef<ListSnapshot | null>(null);
+
+  const openDetail = (id: number, ids: number[]) => {
+    const listKey = saveListSnapshot({
+      regionId: selectedRegionId,
+      filterId: activeFilterId,
+      scrollY: window.scrollY,
+      regionScrollX: regionStripRef.current?.scrollLeft ?? 0,
+      recentScrollX: recentStripRef.current?.scrollLeft ?? 0,
+      ids,
+    });
+    router.push(detailHref(id, listKey));
   };
 
   const filterOptions = [
@@ -124,16 +135,30 @@ export default function HomeClient({
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
-  useEffect(() => {
-    const savedScroll =
-      sessionStorage.getItem("pokefuta-scroll-y");
-    if (!savedScroll) return;
-    const scrollY = Number(savedScroll);
-    if (!Number.isNaN(scrollY)) {
-      window.scrollTo({ top: scrollY });
-    }
-    sessionStorage.removeItem("pokefuta-scroll-y");
+  useLayoutEffect(() => {
+    const snapshot = readHomeListSnapshot();
+    if (!snapshot) return;
+    restoreScrollRef.current = snapshot;
+    // Browser history is only available after hydration; render the region
+    // and filter together before restoring scroll within the resulting list.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setListSelection({
+      selectedRegionId: snapshot.regionId,
+      activeFilterId: snapshot.filterId,
+    });
   }, []);
+
+  useLayoutEffect(() => {
+    const snapshot = restoreScrollRef.current;
+    if (!snapshot || snapshot.regionId !== selectedRegionId || snapshot.filterId !== activeFilterId) return;
+    const frame = requestAnimationFrame(() => {
+      window.scrollTo({ top: snapshot.scrollY, behavior: "instant" });
+      if (regionStripRef.current) regionStripRef.current.scrollLeft = snapshot.regionScrollX;
+      if (recentStripRef.current) recentStripRef.current.scrollLeft = snapshot.recentScrollX;
+      restoreScrollRef.current = null;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [selectedRegionId, activeFilterId]);
 
   return (
     <>
@@ -201,15 +226,12 @@ export default function HomeClient({
             <p className="rounded-xl border border-dashed bg-white px-4 py-6 text-center text-sm text-gray-500">
               最近登録されたポケふたはありません。
             </p>
-          ) : <div className="flex gap-3 overflow-x-auto pb-2">
+          ) : <div ref={recentStripRef} className="flex gap-3 overflow-x-auto pb-2">
             {recentRows.map((r) => (
               <button
                 key={r.id}
                 type="button"
-                onClick={() => {
-                  saveScrollPosition();
-                  router.push(`/pokefuta/${r.id}`);
-                }}
+                onClick={() => openDetail(r.id, [...new Set(recentRows.map(({ id }) => id))])}
                 className="min-w-[176px] rounded-xl p-3 text-left cursor-pointer pft-card"
               >
                 <div className="flex flex-col items-center text-center">
@@ -250,7 +272,7 @@ export default function HomeClient({
             地域ナビ
         ===================== */}
         <section className="mt-8 mb-6">
-          <div className="flex gap-2 overflow-x-auto pb-2">
+          <div ref={regionStripRef} className="flex gap-2 overflow-x-auto pb-2">
             {REGION_ORDER.map((id) => (
               <button
                 key={id}
@@ -311,10 +333,12 @@ export default function HomeClient({
                       {prefectureRows.map((p) => (
                         <div
                           key={p.id}
-                          onClick={() => {
-                            saveScrollPosition();
-                            router.push(`/pokefuta/${p.id}`);
-                          }}
+                          onClick={() => openDetail(
+                            p.id,
+                            prefectureIdsToRender.flatMap(
+                              (id) => rowsByPrefectureId.get(id)?.map((row) => row.id) ?? []
+                            )
+                          )}
                           className="flex items-center gap-4 py-4 cursor-pointer pft-row"
                         >
                           <img
@@ -435,9 +459,7 @@ export default function HomeClient({
                   key={option.id}
                   type="button"
                   onClick={() => {
-                    setActiveFilterId((current) =>
-                      current === option.id ? null : option.id
-                    );
+                    setActiveFilterId(activeFilterId === option.id ? null : option.id);
                     setShowFilterModal(false);
                   }}
                   className={`flex items-center gap-3 px-3 py-3 rounded-lg text-sm text-left pft-chip ${activeFilterId === option.id ? "ring-2 ring-emerald-400" : ""}`}
