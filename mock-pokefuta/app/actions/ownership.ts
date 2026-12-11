@@ -59,6 +59,7 @@ export async function updateOwnershipAction(
 
     revalidatePath(`/pokefuta/${pokefutaId}`);
     revalidatePath("/");
+    revalidatePath("/map");
     return { success: true, savedCount: 0 };
   }
 
@@ -96,6 +97,7 @@ export async function updateOwnershipAction(
 
   revalidatePath(`/pokefuta/${pokefutaId}`);
   revalidatePath("/");
+  revalidatePath("/map");
   return { success: true, savedCount: count };
 }
 
@@ -170,5 +172,6 @@ export async function bulkUpdateOwnershipAction(
   }
 
   revalidatePath("/");
+  revalidatePath("/map");
   return { success: true };
 }

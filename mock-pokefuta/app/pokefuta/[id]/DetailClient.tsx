@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { updateOwnershipAction } from "@/app/actions/ownership";
 import { detailHref, getAdjacentIds, readListSnapshot } from "@/app/utils/pokefutaListNavigation";
+import { mapFocusHref, readMapSnapshot } from "@/app/lib/pokefuta/mapNavigation";
 import LoadingOverlay from "@/app/components/LoadingOverlay";
 
 type Pokefuta = {
@@ -19,6 +20,8 @@ type Props = {
   isLoggedIn: boolean;
   initialCount: number;
   listKey: string | null;
+  mapBack: string | null;
+  hasMapPosition: boolean;
 };
 
 const DISCARD_MESSAGE = "保存していない所持枚数の変更があります。変更を破棄して移動しますか？";
@@ -63,6 +66,8 @@ export default function DetailClient({
   isLoggedIn,
   initialCount,
   listKey,
+  mapBack,
+  hasMapPosition,
 }: Props) {
   const router = useRouter();
   const [draftCount, setDraftCount] = useState<number | null>(null);
@@ -111,6 +116,14 @@ export default function DetailClient({
   }, [listKey, next, previous, router, state.savedCount]);
 
   const allowNavigation = () => !pending && (!isDirty || window.confirm(DISCARD_MESSAGE));
+  const returnToMap = () => {
+    if (!allowNavigation()) return;
+    if (mapBack && readMapSnapshot(mapBack)?.selected === pokefuta.id) {
+      router.back();
+    } else if (hasMapPosition) {
+      router.push(mapFocusHref(pokefuta.id));
+    }
+  };
   const returnToList = () => {
     if (!allowNavigation()) return;
     if (hasListContext) {
@@ -127,10 +140,15 @@ export default function DetailClient({
 
   return (
     <>
-      <div className="mb-4">
+      <div className="mb-4 flex flex-wrap gap-2">
         <button type="button" onClick={returnToList} disabled={pending} className="pft-back-button disabled:opacity-50">
           一覧に戻る
         </button>
+        {hasMapPosition && (
+          <button type="button" onClick={returnToMap} disabled={pending} className="pft-back-button disabled:opacity-50">
+            {mapBack ? "マップに戻る" : "マップで確認"}
+          </button>
+        )}
       </div>
 
       {/* 基本情報 */}

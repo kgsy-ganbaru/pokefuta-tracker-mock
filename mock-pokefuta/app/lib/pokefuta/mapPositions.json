@@ -1,0 +1,170 @@
+{
+  "392": {
+    "officialId": 186,
+    "city": "五ヶ瀬町",
+    "longitude": 131.210041,
+    "latitude": 32.679051,
+    "reviewedAddress": "宮崎県五ヶ瀬町三ヶ所9400 Gパーク五ヶ瀬町総合公園内"
+  },
+  "393": {
+    "officialId": 185,
+    "city": "日之影町",
+    "longitude": 131.388639,
+    "latitude": 32.660643,
+    "reviewedAddress": "宮崎県日之影町大字七折8705-12"
+  },
+  "394": {
+    "officialId": 184,
+    "city": "高千穂町",
+    "longitude": 131.305889,
+    "latitude": 32.707748,
+    "reviewedAddress": "宮崎県高千穂町大字三田井1099-1"
+  },
+  "395": {
+    "officialId": 183,
+    "city": "椎葉村",
+    "longitude": 131.153831,
+    "latitude": 32.458153,
+    "reviewedAddress": "宮崎県椎葉村大字下福良1829-57"
+  },
+  "396": {
+    "officialId": 182,
+    "city": "諸塚村",
+    "longitude": 131.331498,
+    "latitude": 32.509811,
+    "reviewedAddress": "宮崎県諸塚村大字家代2640-18"
+  },
+  "397": {
+    "officialId": 181,
+    "city": "西米良村",
+    "longitude": 131.16329,
+    "latitude": 32.223238,
+    "reviewedAddress": "宮崎県西米良村大字村所260-6"
+  },
+  "398": {
+    "officialId": 180,
+    "city": "綾町",
+    "longitude": 131.2537536,
+    "latitude": 31.9989753,
+    "reviewedAddress": "宮崎県綾町大字南俣515"
+  },
+  "399": {
+    "officialId": 179,
+    "city": "国富町",
+    "longitude": 131.321916,
+    "latitude": 31.988591,
+    "reviewedAddress": "宮崎県国富町大字本庄4043-5"
+  },
+  "400": {
+    "officialId": 178,
+    "city": "高原町",
+    "longitude": 130.960187,
+    "latitude": 31.907234,
+    "reviewedAddress": "宮崎県高原町大字蒲牟田3-251"
+  },
+  "401": {
+    "officialId": 171,
+    "city": "美郷町",
+    "longitude": 131.467551,
+    "latitude": 32.431976,
+    "reviewedAddress": "宮崎県美郷町西郷田代5812-1"
+  },
+  "402": {
+    "officialId": 170,
+    "city": "門川町",
+    "longitude": 131.676733,
+    "latitude": 32.487021,
+    "reviewedAddress": "宮崎県門川町大字庵川2822"
+  },
+  "403": {
+    "officialId": 169,
+    "city": "都農町",
+    "longitude": 131.5575768,
+    "latitude": 32.2609016,
+    "reviewedAddress": "宮崎県都農町大字川北5129"
+  },
+  "404": {
+    "officialId": 168,
+    "city": "川南町",
+    "longitude": 131.528984,
+    "latitude": 32.191491,
+    "reviewedAddress": "宮崎県川南町大字平田2386-3"
+  },
+  "407": {
+    "officialId": 165,
+    "city": "高鍋町",
+    "longitude": 131.532841,
+    "latitude": 32.115956,
+    "reviewedAddress": "宮崎県高鍋町大字蚊口浦字蚊口6259-1"
+  },
+  "408": {
+    "officialId": 164,
+    "city": "三股町",
+    "longitude": 131.120309,
+    "latitude": 31.73375,
+    "reviewedAddress": "宮崎県三股町大字樺山4421-22"
+  },
+  "409": {
+    "officialId": 119,
+    "city": "えびの市",
+    "longitude": 130.80595,
+    "latitude": 32.050305,
+    "reviewedAddress": "宮崎県えびの市大字永山1006番地1"
+  },
+  "410": {
+    "officialId": 118,
+    "city": "西都市",
+    "longitude": 131.404508,
+    "latitude": 32.106625,
+    "reviewedAddress": "宮崎県西都市小野崎1丁目77番地"
+  },
+  "411": {
+    "officialId": 117,
+    "city": "串間市",
+    "longitude": 131.332809,
+    "latitude": 31.36627,
+    "reviewedAddress": "宮崎県串間市大字大納42-3"
+  },
+  "412": {
+    "officialId": 116,
+    "city": "日向市",
+    "longitude": 131.6277364,
+    "latitude": 32.4253924,
+    "reviewedAddress": "宮崎県日向市上町10736番15"
+  },
+  "413": {
+    "officialId": 115,
+    "city": "小林市",
+    "longitude": 131.12641,
+    "latitude": 31.95742,
+    "reviewedAddress": "宮崎県小林市野尻町東麓5160番地"
+  },
+  "414": {
+    "officialId": 114,
+    "city": "日南市",
+    "longitude": 131.4017058,
+    "latitude": 31.58793,
+    "reviewedAddress": "宮崎県日南市材木町1-10[13]"
+  },
+  "415": {
+    "officialId": 113,
+    "city": "延岡市",
+    "longitude": 131.801103,
+    "latitude": 32.684711,
+    "reviewedAddress": "宮崎県延岡市北浦町古江3337-1"
+  },
+  "416": {
+    "officialId": 112,
+    "city": "都城市",
+    "longitude": 131.0661894,
+    "latitude": 31.725213,
+    "reviewedAddress": "宮崎県都城市天神町3"
+  },
+  "417": {
+    "officialId": 111,
+    "city": "宮崎市",
+    "longitude": 131.457839,
+    "latitude": 31.807505,
+    "reviewedAddress": "宮崎県宮崎市大字加江田7275-1"
+  }
+}
