@@ -7,6 +7,7 @@ import { getAuthProfile } from "../lib/supabase/auth";
 export type OwnershipState = {
   error?: string;
   success?: boolean;
+  savedCount?: number;
 };
 
 export type BulkOwnershipState = {
@@ -58,7 +59,7 @@ export async function updateOwnershipAction(
 
     revalidatePath(`/pokefuta/${pokefutaId}`);
     revalidatePath("/");
-    return { success: true };
+    return { success: true, savedCount: 0 };
   }
 
   const { data: existingRow } = await supabase
@@ -95,7 +96,7 @@ export async function updateOwnershipAction(
 
   revalidatePath(`/pokefuta/${pokefutaId}`);
   revalidatePath("/");
-  return { success: true };
+  return { success: true, savedCount: count };
 }
 
 export async function bulkUpdateOwnershipAction(

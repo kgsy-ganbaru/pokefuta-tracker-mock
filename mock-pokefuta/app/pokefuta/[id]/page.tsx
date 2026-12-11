@@ -29,10 +29,12 @@ function formatPokemonNames(rows: PokemonRow[] | null) {
 
 export default async function PokefutaDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ list?: string | string[] }>;
 }) {
-  const { id } = await params;
+  const [{ id }, { list }] = await Promise.all([params, searchParams]);
   const numericId = Number(id);
 
   if (Number.isNaN(numericId)) {
@@ -86,6 +88,8 @@ export default async function PokefutaDetailPage({
 
   return (
     <DetailClient
+      key={numericId}
+      listKey={typeof list === "string" ? list : null}
       pokefuta={{
         ...pokefuta,
         pokemon_names: formatPokemonNames(

@@ -1,10 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
-import { useFormState, useFormStatus } from "react-dom";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { updateOwnershipAction } from "@/app/actions/ownership";
-import PageBackLink from "@/app/components/PageBackLink";
+import { detailHref, getAdjacentIds, readListSnapshot } from "@/app/utils/pokefutaListNavigation";
 import LoadingOverlay from "@/app/components/LoadingOverlay";
 
 type Pokefuta = {
@@ -25,32 +24,65 @@ type Props = {
   owners: Owner[];
   isLoggedIn: boolean;
   initialCount: number;
+  listKey: string | null;
 };
 
-function SubmitButton({ isLoggedIn }: { isLoggedIn: boolean }) {
-  const { pending } = useFormStatus();
-
-  return <><button type={isLoggedIn ? "submit" : "button"} className="px-8 py-3 rounded-full bg-blue-600 text-white font-semibold disabled:opacity-70" disabled={pending}>更新する</button>{pending && <LoadingOverlay />}</>;
-}
+const DISCARD_MESSAGE = "保存していない所持枚数の変更があります。変更を破棄して移動しますか？";
 
 export default function DetailClient({
   pokefuta,
   owners,
   isLoggedIn,
   initialCount,
+  listKey,
 }: Props) {
   const router = useRouter();
-  const [count, setCount] = useState(initialCount);
+  const [draftCount, setDraftCount] = useState<number | null>(null);
+  const [listIds, setListIds] = useState<number[]>([]);
   const [guestWarning, setGuestWarning] = useState(false);
   const touchStartRef = useRef<{
     x: number;
     y: number;
   } | null>(null);
   const hasSwipedRef = useRef(false);
-  const [state, formAction] = useFormState(updateOwnershipAction, {
-    error: "",
-    success: false,
-  });
+  const [state, formAction, pending] = useActionState(updateOwnershipAction, {});
+  const savedCount = state.savedCount ?? initialCount;
+  const count = draftCount ?? savedCount;
+  const isDirty = count !== savedCount;
+  const { previous, next } = getAdjacentIds(listIds, pokefuta.id);
+
+  useEffect(() => {
+    const snapshot = readListSnapshot(listKey);
+    if (!snapshot) return;
+    // The source list is stored only in the tab that opened this detail.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setListIds(snapshot.ids);
+  }, [listKey]);
+
+  useEffect(() => {
+    if (!isDirty) return;
+    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener("beforeunload", warnBeforeUnload);
+    return () => window.removeEventListener("beforeunload", warnBeforeUnload);
+  }, [isDirty]);
+
+  const allowNavigation = () => !pending && (!isDirty || window.confirm(DISCARD_MESSAGE));
+  const returnToList = () => {
+    if (!allowNavigation()) return;
+    if (listIds.includes(pokefuta.id)) {
+      router.back();
+    } else {
+      router.push("/");
+    }
+  };
+  const moveTo = (id: number) => {
+    if (!allowNavigation()) return;
+    // The original list stays immediately behind the whole editing session.
+    router.replace(detailHref(id, listKey));
+  };
 
   return (
     <main
@@ -75,7 +107,7 @@ export default function DetailClient({
           Math.abs(deltaX) > Math.abs(deltaY) * 1.2
         ) {
           hasSwipedRef.current = true;
-          router.back();
+          returnToList();
         }
       }}
       onTouchEnd={() => {
@@ -84,7 +116,9 @@ export default function DetailClient({
       }}
     >
       <div className="mb-4">
-        <PageBackLink href="/" label="一覧に戻る" />
+        <button type="button" onClick={returnToList} disabled={pending} className="pft-back-button disabled:opacity-50">
+          一覧に戻る
+        </button>
       </div>
 
       {/* 基本情報 */}
@@ -116,7 +150,10 @@ export default function DetailClient({
 
         <div className="flex items-center justify-center gap-8 mb-6">
           <button
-            onClick={() => setCount((c) => Math.max(0, c - 1))}
+            type="button"
+            aria-label="所持枚数を減らす"
+            disabled={pending || count === 0}
+            onClick={() => setDraftCount((c) => Math.max(0, (c ?? savedCount) - 1))}
             className="w-12 h-12 rounded-full border text-2xl"
           >
             −
@@ -125,7 +162,10 @@ export default function DetailClient({
           <div className="text-2xl font-semibold">{count} 枚</div>
 
           <button
-            onClick={() => setCount((c) => c + 1)}
+            type="button"
+            aria-label="所持枚数を増やす"
+            disabled={pending}
+            onClick={() => setDraftCount((c) => (c ?? savedCount) + 1)}
             className="w-12 h-12 rounded-full border text-2xl"
           >
             ＋
@@ -145,12 +185,19 @@ export default function DetailClient({
           <input type="hidden" name="pokefutaId" value={pokefuta.id} />
           <input type="hidden" name="count" value={count} />
 
-          <SubmitButton isLoggedIn={isLoggedIn} />
+          <button
+            type="submit"
+            disabled={pending}
+            className="px-8 py-3 rounded-full bg-blue-600 text-white font-semibold disabled:opacity-70"
+          >
+            更新する
+          </button>
+          {pending && <LoadingOverlay />}
 
           {state.error && (
             <p className="text-sm text-red-600">{state.error}</p>
           )}
-          {state.success && (
+          {state.success && !isDirty && (
             <p className="text-sm text-green-600">更新しました</p>
           )}
           {guestWarning && (
@@ -160,6 +207,21 @@ export default function DetailClient({
           )}
         </form>
       </section>
+
+      {listIds.includes(pokefuta.id) && (
+        <nav aria-label="前後のポケふた" className="mb-6 flex justify-between gap-3">
+          <button type="button" disabled={pending || previous === null}
+            onClick={() => previous !== null && moveTo(previous)}
+            className="pft-back-button disabled:cursor-default disabled:opacity-40">
+            ← 前のポケふた
+          </button>
+          <button type="button" disabled={pending || next === null}
+            onClick={() => next !== null && moveTo(next)}
+            className="pft-back-button disabled:cursor-default disabled:opacity-40">
+            次のポケふた →
+          </button>
+        </nav>
+      )}
 
       {/* 所持利用者一覧 */}
       <section className="bg-white border rounded-xl p-5">
