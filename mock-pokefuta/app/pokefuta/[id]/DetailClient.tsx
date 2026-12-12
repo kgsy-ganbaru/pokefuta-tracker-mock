@@ -21,7 +21,6 @@ type Props = {
   initialCount: number;
   listKey: string | null;
   mapBack: string | null;
-  hasMapPosition: boolean;
 };
 
 const DISCARD_MESSAGE = "保存していない所持枚数の変更があります。変更を破棄して移動しますか？";
@@ -67,7 +66,6 @@ export default function DetailClient({
   initialCount,
   listKey,
   mapBack,
-  hasMapPosition,
 }: Props) {
   const router = useRouter();
   const [draftCount, setDraftCount] = useState<number | null>(null);
@@ -120,7 +118,7 @@ export default function DetailClient({
     if (!allowNavigation()) return;
     if (mapBack && readMapSnapshot(mapBack)?.selected === pokefuta.id) {
       router.back();
-    } else if (hasMapPosition) {
+    } else {
       router.push(mapFocusHref(pokefuta.id));
     }
   };
@@ -144,11 +142,9 @@ export default function DetailClient({
         <button type="button" onClick={returnToList} disabled={pending} className="pft-back-button disabled:opacity-50">
           一覧に戻る
         </button>
-        {hasMapPosition && (
-          <button type="button" onClick={returnToMap} disabled={pending} className="pft-back-button disabled:opacity-50">
-            {mapBack ? "マップに戻る" : "マップで確認"}
-          </button>
-        )}
+        <button type="button" onClick={returnToMap} disabled={pending} className="pft-back-button disabled:opacity-50">
+          {mapBack ? "マップに戻る" : "マップで確認"}
+        </button>
       </div>
 
       {/* 基本情報 */}
